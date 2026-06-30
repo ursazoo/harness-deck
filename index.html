@@ -1,0 +1,1151 @@
+
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Harness Engineering：让 AI Agent 真正好用起来</title>
+  <style>
+    :root {
+      --bg: #fdfcf8;
+      --fg: #151515;
+      --muted: #625f58;
+      --accent: #1a3a7a;
+      --surface: #fdfcf8;
+      --shell: #090909;
+      --rule: #151515;
+      --hairline: rgba(21, 21, 21, 0.22);
+      --faint: rgba(21, 21, 21, 0.065);
+      --font-display: "Latin Modern Roman", "Playfair Display", "Times New Roman", "Noto Serif SC", "Songti SC", "SimSun", serif;
+      --font-body: "Latin Modern Roman", "Playfair Display", "Times New Roman", "Noto Serif SC", "Songti SC", "SimSun", serif;
+      --font-mono: "Latin Modern Mono", "Courier New", ui-monospace, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--shell);
+      color: var(--fg);
+      font: 18px/1.5 var(--font-body);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .deck-shell {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+    }
+
+    .deck-stage {
+      width: 1920px;
+      height: 1080px;
+      background: var(--bg);
+      position: relative;
+      transform-origin: top left;
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35);
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+    }
+
+    .slide:not(.active) { display: none !important; }
+    :where(.slide.active) { display: flex; flex-direction: column; }
+
+    .deck-counter {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(10, 14, 26, 0.92);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      padding: 6px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #fff;
+      font: 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing: 0.18em;
+      z-index: 1000;
+    }
+
+    .deck-counter button {
+      width: 36px;
+      height: 36px;
+      background: transparent;
+      color: #fff;
+      border: 0;
+      border-radius: 50%;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: background 0.15s;
+    }
+
+    .deck-counter button:hover { background: rgba(255, 255, 255, 0.12); }
+    .deck-counter button[disabled] { opacity: 0.3; cursor: default; }
+    .deck-counter .deck-count { padding: 0 14px; letter-spacing: 0.22em; }
+    .deck-counter .deck-count .total { color: rgba(255, 255, 255, 0.5); }
+
+    .deck-hint {
+      position: fixed;
+      bottom: 26px;
+      right: 28px;
+      color: rgba(255, 255, 255, 0.4);
+      font: 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      z-index: 999;
+      pointer-events: none;
+    }
+
+    @media print {
+      @page { size: 1920px 1080px; margin: 0; }
+
+      html, body {
+        width: 1920px !important;
+        height: auto !important;
+        overflow: visible !important;
+        background: #fff !important;
+      }
+
+      .deck-shell {
+        position: static !important;
+        display: block !important;
+        inset: auto !important;
+      }
+
+      .deck-stage {
+        width: 1920px !important;
+        height: auto !important;
+        transform: none !important;
+        box-shadow: none !important;
+        position: static !important;
+      }
+
+      .slide {
+        display: flex !important;
+        position: relative !important;
+        inset: auto !important;
+        width: 1920px !important;
+        height: 1080px !important;
+        page-break-after: always;
+        break-after: page;
+      }
+
+      .slide:last-child { page-break-after: auto; break-after: auto; }
+      .deck-counter, .deck-hint { display: none !important; }
+
+      .speaker-notes {
+        display: block !important;
+        position: absolute;
+        left: 96px;
+        right: 96px;
+        bottom: 22px;
+        padding-top: 10px;
+        border-top: 1px solid rgba(0, 0, 0, 0.18);
+        color: #777;
+        font-size: 17px;
+        line-height: 1.35;
+      }
+    }
+
+    .paper {
+      padding: 74px 96px 64px;
+      background:
+        linear-gradient(to bottom, rgba(21, 21, 21, 0.035), rgba(21, 21, 21, 0) 18px),
+        var(--bg);
+    }
+
+    .cover {
+      padding: 84px 112px 72px;
+      justify-content: space-between;
+      background: var(--bg);
+    }
+
+    .rule-double {
+      border-top: 3px double var(--rule);
+      border-bottom: 3px double var(--rule);
+      padding: 38px 0 48px;
+    }
+
+    .kicker {
+      color: var(--muted);
+      font-style: italic;
+      font-size: 30px;
+      letter-spacing: 0.01em;
+      margin-bottom: 22px;
+    }
+
+    h1, h2, h3 {
+      font-family: var(--font-display);
+      font-weight: 500;
+      letter-spacing: -0.026em;
+      text-wrap: balance;
+    }
+
+    h1 {
+      font-size: 112px;
+      line-height: 0.98;
+      max-width: 1500px;
+    }
+
+    h2 {
+      font-size: 70px;
+      line-height: 1.05;
+      margin-bottom: 32px;
+      max-width: 1380px;
+    }
+
+    h3 {
+      font-size: 38px;
+      line-height: 1.16;
+      margin-bottom: 16px;
+    }
+
+    p, li {
+      font-size: 30px;
+      line-height: 1.43;
+      max-width: 1120px;
+      text-wrap: pretty;
+    }
+
+    ul, ol { margin-left: 1.16em; }
+    li + li { margin-top: 14px; }
+
+    a, .ref {
+      color: var(--accent);
+      text-decoration: underline;
+      text-decoration-thickness: 1.4px;
+      text-underline-offset: 5px;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.82em;
+      color: var(--accent);
+    }
+
+    .meta {
+      font-size: 27px;
+      color: var(--muted);
+      line-height: 1.5;
+      max-width: 1260px;
+    }
+
+    .statement {
+      font-size: 48px;
+      line-height: 1.23;
+      max-width: 1440px;
+    }
+
+    .footer {
+      position: absolute;
+      left: 96px;
+      right: 96px;
+      bottom: 50px;
+      border-top: 1px solid var(--hairline);
+      padding-top: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: var(--muted);
+      font-size: 21px;
+    }
+
+    .cover .footer { left: 112px; right: 112px; }
+
+    .hash-label {
+      color: var(--muted);
+      font-size: 21px;
+      font-family: var(--font-mono);
+      letter-spacing: 0.01em;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 0.95fr;
+      gap: 72px;
+      align-items: start;
+      width: 100%;
+    }
+
+    .three-col {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 44px;
+      width: 100%;
+    }
+
+    .box {
+      border-top: 1.5px solid var(--rule);
+      border-bottom: 1px solid var(--hairline);
+      padding: 24px 0 28px;
+    }
+
+    .box p, .box li {
+      font-size: 26px;
+      line-height: 1.36;
+      max-width: 100%;
+    }
+
+    .box .tag {
+      display: inline-block;
+      color: var(--accent);
+      font-size: 22px;
+      font-style: italic;
+      margin-bottom: 18px;
+    }
+
+    .figure {
+      border: 1px solid var(--hairline);
+      padding: 32px 36px 28px;
+      min-height: 410px;
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .fig-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 26px;
+      align-items: stretch;
+    }
+
+    .fig-cell {
+      border-top: 2px solid var(--rule);
+      border-bottom: 1px solid var(--hairline);
+      padding: 24px 22px;
+      min-height: 196px;
+    }
+
+    .fig-cell strong {
+      display: block;
+      font-size: 32px;
+      font-weight: 500;
+      margin-bottom: 16px;
+    }
+
+    .fig-cell span {
+      display: block;
+      font-size: 24px;
+      line-height: 1.36;
+      color: var(--muted);
+    }
+
+    .caption {
+      font-size: 22px;
+      color: var(--muted);
+      margin-top: 18px;
+      line-height: 1.36;
+      max-width: 1260px;
+    }
+
+    .caption b { color: var(--fg); font-weight: 600; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 26px;
+      line-height: 1.33;
+      margin-top: 20px;
+    }
+
+    thead tr {
+      border-top: 2.5px solid var(--rule);
+      border-bottom: 1.5px solid var(--rule);
+    }
+
+    tbody tr:last-child { border-bottom: 2.5px solid var(--rule); }
+
+    th, td {
+      text-align: left;
+      vertical-align: top;
+      padding: 16px 14px;
+      font-weight: 400;
+    }
+
+    th { font-style: italic; }
+    td + td, th + th { padding-left: 32px; }
+
+    .table-caption {
+      font-size: 22px;
+      color: var(--muted);
+      margin-top: 15px;
+    }
+
+    .timeline {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 0;
+      border-top: 2px solid var(--rule);
+      border-bottom: 2px solid var(--rule);
+      margin-top: 20px;
+    }
+
+    .time-step {
+      min-height: 352px;
+      padding: 26px 23px;
+      border-right: 1px solid var(--hairline);
+    }
+
+    .time-step:last-child { border-right: 0; }
+
+    .time-step .n {
+      font-size: 23px;
+      color: var(--accent);
+      margin-bottom: 32px;
+      display: block;
+      font-style: italic;
+    }
+
+    .time-step strong {
+      display: block;
+      font-size: 32px;
+      font-weight: 500;
+      margin-bottom: 15px;
+    }
+
+    .time-step p {
+      font-size: 23px;
+      line-height: 1.34;
+      color: var(--muted);
+      max-width: 100%;
+    }
+
+    .equation {
+      font-size: 47px;
+      line-height: 1.3;
+      text-align: center;
+      border-top: 1.5px solid var(--rule);
+      border-bottom: 1.5px solid var(--rule);
+      padding: 32px 0;
+      margin: 26px 0 20px;
+      font-style: italic;
+    }
+
+    .dense-list li { font-size: 27px; }
+    .speaker-notes { display: none; }
+
+    .toc {
+      display: grid;
+      grid-template-columns: 0.7fr 1fr;
+      gap: 18px 42px;
+      max-width: 1380px;
+      margin-top: 10px;
+    }
+
+    .toc dt {
+      font-size: 28px;
+      color: var(--accent);
+      font-style: italic;
+      border-top: 1px solid var(--rule);
+      padding-top: 15px;
+    }
+
+    .toc dd {
+      font-size: 30px;
+      border-top: 1px solid var(--hairline);
+      padding-top: 15px;
+      color: var(--fg);
+    }
+
+    .callout {
+      border-top: 2px solid var(--rule);
+      border-bottom: 2px solid var(--rule);
+      padding: 30px 0;
+      margin-top: 20px;
+    }
+
+    .callout p {
+      font-size: 44px;
+      line-height: 1.23;
+      max-width: 1410px;
+      font-style: italic;
+    }
+
+    .media-slide {
+      display: block !important;
+    }
+
+    .media-split {
+      display: grid;
+      grid-template-columns: 0.76fr 1.24fr;
+      gap: 70px;
+      align-items: center;
+      min-height: 790px;
+      padding-bottom: 96px;
+    }
+
+    .media-copy {
+      align-self: center;
+    }
+
+    .media-copy h2 {
+      font-size: 60px;
+      line-height: 1.04;
+      margin-bottom: 30px;
+      max-width: 690px;
+    }
+
+    .media-copy .caption {
+      max-width: 660px;
+      margin-top: 0;
+      padding-top: 22px;
+      border-top: 1.5px solid var(--rule);
+      font-size: 28px;
+      line-height: 1.36;
+      color: var(--muted);
+    }
+
+    .media-frame {
+      height: 736px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      min-height: 0;
+    }
+
+    .media-frame img,
+    .chart-frame img {
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      border: 1px solid var(--hairline);
+      border-radius: 8px;
+    }
+
+    .chart-slide .figure {
+      padding: 26px 32px 24px;
+      min-height: 0;
+    }
+
+    .chart-slide .caption {
+      margin-top: 14px;
+      font-size: 22px;
+    }
+
+    .chart-slide .callout {
+      margin-top: 18px;
+      padding: 20px 0;
+    }
+
+    .chart-slide .callout p {
+      font-size: 38px;
+      line-height: 1.18;
+    }
+
+    .evolution-slide h2 {
+      font-size: 60px;
+      line-height: 1;
+      margin-bottom: 20px;
+      max-width: 1120px;
+    }
+
+    .evolution-slide table {
+      font-size: 23px;
+      line-height: 1.22;
+      margin-top: 12px;
+    }
+
+    .evolution-slide th,
+    .evolution-slide td {
+      padding: 12px 14px;
+    }
+
+    .evolution-grid {
+      display: grid;
+      grid-template-columns: 0.95fr 1fr;
+      gap: 72px;
+      align-items: start;
+      width: 100%;
+      margin-top: 20px;
+    }
+
+    .evolution-slide .figure {
+      min-height: 0;
+      padding: 22px 26px;
+    }
+
+    .evolution-slide .figure img {
+      width: 100%;
+      max-height: 270px;
+      object-fit: contain;
+      border: 0;
+      border-radius: 0;
+    }
+
+    .evolution-slide .box {
+      padding: 20px 0 22px;
+    }
+
+    .evolution-slide .box p {
+      font-size: 25px;
+      line-height: 1.3;
+    }
+  </style>
+</head>
+<body>
+  <div class="deck-shell">
+    <div class="deck-stage" id="deck-stage">
+
+      <section class="slide active cover" id="s01" data-screen-label="01 Title">
+        <div class="rule-double">
+          <div class="kicker">Harness Engineering · internal frontend sharing</div>
+          <h1>让 AI Agent 真正好用起来</h1>
+        </div>
+        <div class="meta">
+          主题：Harness Engineering<br />
+          形式：方法框架、实验数据与工程实践
+        </div>
+        <div class="footer">
+          <span>Academic paper style deck</span>
+          <span class="hash-label">#s01</span>
+        </div>
+      </section>
+
+      <section class="slide paper" id="s02" data-screen-label="02 Agenda">
+        <div class="kicker">Outline</div>
+        <h2>这次分享分三块：问题、框架与实验、演进与推广。</h2>
+        <dl class="toc">
+          <dt>I. Problem</dt>
+          <dd>为什么模型已经够强，写代码时仍然经常不好用。</dd>
+          <dt>II. Framework & Experiment</dt>
+          <dd>Harness 的五层结构、五个落地方法，以及三轮对照实验数据。</dd>
+          <dt>III. Evolution & Team</dt>
+          <dd>这套规则自身如何迭代进化，以及团队推广落地。</dd>
+        </dl>
+        <div class="footer">
+          <span>开场 · 分享结构</span>
+          <span class="hash-label">#s02</span>
+        </div>
+      </section>
+
+      <section class="slide paper" id="s03" data-screen-label="03 Problem">
+        <div class="kicker">1. Problem</div>
+        <h2>AI 写代码的问题，往往不是"不会写"，而是"没有约束地写"。</h2>
+        <div class="two-col">
+          <ul class="dense-list">
+            <li>代码看着没问题，一跑就挂；甚至用了不存在的 API。</li>
+            <li>只让它改 A 组件，它顺手"优化"了 B 页面。</li>
+            <li>它说"任务已完成"，但 <code>npm run build</code> 全是红色报错。</li>
+          </ul>
+          <div class="figure">
+            <div class="fig-grid">
+              <div class="fig-cell"><strong>幻觉</strong><span>猜 API、猜项目结构、猜技术栈。</span></div>
+              <div class="fig-cell"><strong>越界</strong><span>修改未授权文件，顺手做"优化"。</span></div>
+              <div class="fig-cell"><strong>失忆</strong><span>跨会话后无法继承进度和决策。</span></div>
+            </div>
+            <p class="caption"><b>Figure 1.</b> 初期使用 AI agent 写代码时最常见的三类失败体验。</p>
+          </div>
+        </div>
+        <div class="footer">
+          <span>问题 · 使用 AI agent 的崩溃时刻</span>
+          <span class="hash-label">#s03</span>
+        </div>
+      </section>
+
+      <section class="slide paper" id="s04" data-screen-label="04 Definition">
+        <div class="kicker">2. Framework</div>
+        <h2>Harness：把规则与验证手段固化成 agent 能读、能跑的东西。</h2>
+        <div class="equation">Harness = Instruction + Tooling + Environment + Feedback + State</div>
+        <p class="statement">核心思路：不要让 agent 只靠猜。把你脑子里的项目规则，以及验证这些规则的手段，放进它可以读取和执行的工程环境里。</p>
+        <div class="footer">
+          <span>定义 · 告知 / 验证 / 纠正</span>
+          <span class="hash-label">#s04</span>
+        </div>
+      </section>
+
+      <section class="slide paper" id="s05" data-screen-label="05 Five Layers">
+        <div class="kicker">2.1 Five-layer model</div>
+        <h2>五层 harness，对前端团队其实都不陌生。</h2>
+        <div class="timeline">
+          <div class="time-step"><span class="n">I 指令层</span><strong>AGENTS.md</strong><p>不可违反的铁律、已知陷阱清单、技术栈与目录索引。+ <code>CLAUDE.md</code> 桥接文件。</p></div>
+          <div class="time-step"><span class="n">II 工具层</span><strong>package.json</strong><p><code>"dev": "vite"</code><br/><code>"build": "vue-tsc -b && vite build"</code><br/><code>"lint": "eslint . --fix"</code></p></div>
+          <div class="time-step"><span class="n">III 环境层</span><strong>.nvmrc + engines</strong><p><code>.nvmrc</code> → <code>22</code><br/><code>"packageManager": "pnpm@11"</code><br/><code>"engines": { "node": ">=22" }</code></p></div>
+          <div class="time-step"><span class="n">IV 反馈层</span><strong>vue-tsc / eslint</strong><p><code>npx vue-tsc -b</code> 零报错<br/><code>pnpm eslint .</code> 零报错<br/><code>pnpm build</code> 通过</p></div>
+          <div class="time-step"><span class="n">V 状态层</span><strong>PROGRESS.md</strong><p>功能验收记录（非待办列表）。<br/><code>tasks.md</code> + WIP=1。<br/>跨会话交接。</p></div>
+        </div>
+        <p class="caption"><b>Figure 2.</b> 我们项目中的五层 harness 实际组成。接下来五个方法聚焦指令、反馈、状态三层（I·IV·V）——工具层和环境层已由 <code>package.json</code> 和 <code>.nvmrc</code> 固定，无需额外方法。方法序号 ≠ 层次序号。</p>
+        <div class="footer">
+          <span>框架 · 五层结构</span>
+          <span class="hash-label">#s05</span>
+        </div>
+      </section>
+
+      <section class="slide paper media-slide" id="s06" data-screen-label="06 Method AGENTS">
+        <div class="media-split">
+          <div class="media-copy">
+            <div class="kicker">3. Method 1 · AGENTS.md</div>
+            <h2>AGENTS.md 不写百科全书，只留下踩坑后必须遵守的规则。</h2>
+            <p class="caption">它负责告诉 agent 哪些事绝不能犯、细节去哪里找。完整规范放进 docs，AGENTS.md 只保留高频、会致命、反复踩过的规则。</p>
+          </div>
+          <div class="media-frame">
+            <img src="ss-agents-rules.png" alt="AGENTS.md 铁律段落" />
+          </div>
+        </div>
+        <div class="footer">
+          <span>方法一 · AGENTS.md</span>
+          <span class="hash-label">#s06</span>
+        </div>
+      </section>
+
+      <section class="slide paper" id="s07" data-screen-label="07 AGENTS Pitfalls">
+        <div class="kicker">3.1 Pitfalls</div>
+        <h2>AGENTS.md 的三个坑：太长、太细、太早追求完整。</h2>
+        <div class="three-col">
+          <div class="box">
+            <span class="tag">Pitfall I</span>
+            <h3>别写成垃圾场</h3>
+            <p>所有规范、历史决策都塞进去，会挤占上下文。什么都重要，等于什么都不重要。</p>
+          </div>
+          <div class="box">
+            <span class="tag">Pitfall II</span>
+            <h3>当地图，不当字典</h3>
+            <p>复杂规则放进 docs，AGENTS.md 只负责告诉 agent 去哪里找。</p>
+          </div>
+          <div class="box">
+            <span class="tag">Pitfall III</span>
+            <h3>从失败中长出来</h3>
+            <p>起步写四块即可。之后每踩一个坑，再补一条对应规则。</p>
+          </div>
+        </div>
+        <p class="caption"><b>Proposition 1.</b> 每一行长期留下的规则，最好都对应一个真实踩过的坑。</p>
+        <div class="footer">
+          <span>方法一 · 维护原则</span>
+          <span class="hash-label">#s07</span>
+        </div>
+      </section>
+
+      <section class="slide paper" id="s08" data-screen-label="08 Validation Commands">
+        <div class="kicker">4. Method 2 · Verification command</div>
+        <h2>方法二：给每个任务加验证命令。</h2>
+        <div class="two-col">
+          <div class="box">
+            <h3>差的写法</h3>
+            <p>"实现登录页面。"</p>
+          </div>
+          <div class="box">
+            <h3>好的写法</h3>
+            <p>"实现登录页面。完成标准：<code>pnpm build</code> 通过，访问 <code>/login</code> 正常渲染，控制台无报错。"</p>
+          </div>
+        </div>
+        <div class="callout">
+          <p>没有完成标准，agent 只能猜"做到这个程度应该够了吧"。</p>
+        </div>
+        <div class="footer">
+          <span>方法二 · 验证命令</span>
+          <span class="hash-label">#s08</span>
+        </div>
+      </section>
+
+      <section class="slide paper" id="s09" data-screen-label="09 Validation Levels">
+        <div class="kicker">4.1 Validation levels</div>
+        <h2>验证分三层：L1 保底，L2 性价比最高，L3 是理想状态。</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>层级</th>
+              <th>验证问题</th>
+              <th>典型方式</th>
+              <th>判断</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>L1 语法级</td>
+              <td>能不能编译</td>
+              <td><code>tsc --noEmit</code>、eslint、<code>pnpm build</code></td>
+              <td>成本几乎为零，但发现不了逻辑错误</td>
+            </tr>
+            <tr>
+              <td>L2 行为级</td>
+              <td>跑起来对不对</td>
+              <td>启动 dev server、访问页面、看控制台</td>
+              <td>性价比最高，很多项目低成本可做</td>
+            </tr>
+            <tr>
+              <td>L3 测试级</td>
+              <td>能否自动回归</td>
+              <td>Vitest、Playwright</td>
+              <td>理想状态，但需要提前写测试</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="table-caption"><b>Table 1.</b> 验证命令的三层模型。大多数项目即使没有测试，也能先做到 L2。</p>
+        <div class="footer">
+          <span>方法二 · 验证层级</span>
+          <span class="hash-label">#s09</span>
+        </div>
+      </section>
+
+      <section class="slide paper media-slide" id="s10" data-screen-label="10 Feature Checklist">
+        <div class="media-split">
+          <div class="media-copy">
+            <div class="kicker">5. Method 3 · Feature checklist</div>
+            <h2>方法三：每个功能三元组——行为、可勾选的验证项、状态。</h2>
+            <p class="caption">行为说明它要做什么，验证项说明怎么算做完，状态说明现在卡在哪。Agent 读完就知道"做到这四条才能算过"。</p>
+          </div>
+          <div class="media-frame">
+            <img src="ss-tasks-entry.png" alt="tasks.md 功能条目" />
+          </div>
+        </div>
+        <div class="footer">
+          <span>方法三 · 功能清单</span>
+          <span class="hash-label">#s10</span>
+        </div>
+      </section>
+
+      <section class="slide paper" id="s11" data-screen-label="11 WIP and Multi-agent">
+        <div class="kicker">5.1 WIP = 1</div>
+        <h2>WIP=1 限制的是顶层任务数，不是 agent 数量。</h2>
+        <div class="two-col">
+          <div>
+            <p>多个 agent 协作同一个任务可以成立：Team Lead 统一规划，调研员、前端、后端、测试员并行推进，评审员把关。</p>
+            <p>但把五个功能同时丢给 agent 各自乱跑，通常会得到五个做了一半、都不好排查的结果。</p>
+          </div>
+          <div class="figure">
+            <div class="fig-grid">
+              <div class="fig-cell"><strong>One need</strong><span>顶层只推进一个需求。</span></div>
+              <div class="fig-cell"><strong>Many roles</strong><span>多个 agent 可服务同一需求。</span></div>
+              <div class="fig-cell"><strong>One gate</strong><span>做完、验过，再进入下一条。</span></div>
+            </div>
+            <p class="caption"><b>Figure 3.</b> Qoder 专家团模式：多 agent 协作一件事，不等于同时推进多件事。</p>
+          </div>
+        </div>
+        <div class="footer">
+          <span>方法三 · WIP 与多 agent</span>
+          <span class="hash-label">#s11</span>
+        </div>
+      </section>
+
+      <section class="slide paper media-slide" id="s12" data-screen-label="12 E2E">
+        <div class="media-split">
+          <div class="media-copy">
+            <div class="kicker">6. Method 4 · End-to-end verification</div>
+            <h2>方法四：验收记录不是打勾——是写"搜索框输入 iPhone→列表只显示 1 条"。</h2>
+            <p class="caption">空白条目 = 未验证 = 不得标记 passing。引入这个机制之前，agent 写完了代码但从来没有真的打开过下拉菜单。</p>
+          </div>
+          <div class="media-frame">
+            <img src="ss-progress-record.png" alt="PROGRESS.md 验收记录" />
+          </div>
+        </div>
+        <div class="footer">
+          <span>方法四 · 端到端验证</span>
+          <span class="hash-label">#s12</span>
+        </div>
+      </section>
+
+      <section class="slide paper" id="s13" data-screen-label="13 Task Contract">
+        <div class="kicker">6.1 Task contract</div>
+        <h2>任务契约：开始前写清楚做什么、怎么算完成、不做什么。</h2>
+        <div class="three-col">
+          <div class="box">
+            <span class="tag">Contract I</span>
+            <h3>做什么</h3>
+            <p>本次任务的目标、范围和涉及页面。</p>
+          </div>
+          <div class="box">
+            <span class="tag">Contract II</span>
+            <h3>怎么算完成</h3>
+            <p>构建、路由、控制台、关键流程的验证条件。</p>
+          </div>
+          <div class="box">
+            <span class="tag">Contract III</span>
+            <h3>不做什么</h3>
+            <p>明确排除项，避免 agent 顺手修改未授权功能。</p>
+          </div>
+        </div>
+        <p class="caption"><b>Observation.</b> "不做什么"最容易被忽视，但经常是防止 agent 越界的关键。</p>
+        <div class="footer">
+          <span>方法四 · 任务契约</span>
+          <span class="hash-label">#s13</span>
+        </div>
+      </section>
+
+      <section class="slide paper" id="s14" data-screen-label="14 Session Handoff">
+        <div class="kicker">7. Method 5 · Session handoff</div>
+        <h2>方法五：用 PROGRESS.md 解决跨会话丢失。</h2>
+        <div class="two-col">
+          <div>
+            <p>长任务必然跨会话，而跨会话等于知识丢失，除非做好交接。</p>
+            <ul class="dense-list">
+              <li>当前状态：做到哪了，什么通过了，什么没做。</li>
+              <li>关键决策：本轮选择了什么方案，为什么。</li>
+              <li>下一步：新会话从哪里继续。</li>
+            </ul>
+          </div>
+          <div class="figure">
+            <div class="fig-cell"><strong>Clean ending state</strong><span>构建通过；类型安全；进度已记录；无临时代码；新会话能立即接手。</span></div>
+            <p class="caption"><b>Figure 4.</b> 清洁状态检查用于抵抗 context anxiety 带来的仓促收尾。</p>
+          </div>
+        </div>
+        <div class="footer">
+          <span>方法五 · 会话交接</span>
+          <span class="hash-label">#s14</span>
+        </div>
+      </section>
+
+      <section class="slide paper chart-slide" id="s15" data-screen-label="15 Experiment">
+        <div class="kicker">8. Experiment</div>
+        <h2>我设计了一个对照实验：同一模型、同一任务，跑了三轮。</h2>
+        <div class="two-col">
+          <div>
+            <ul class="dense-list">
+              <li><b>任务</b>：商品管理后台，53 条验收标准。</li>
+              <li><b>模型</b>：完全相同，同一启动 prompt。</li>
+              <li><b>唯一变量</b>：bare 无 harness；harness 组逐轮强化 AGENTS.md、浏览器验证 checklist 与 PROGRESS.md。</li>
+              <li><b>重复 N=3</b>：消除 LLM 随机性，看分布而非单点。</li>
+            </ul>
+          </div>
+          <div class="figure">
+            <img src="chart-acceptance-trend.png" alt="验收通过率趋势" style="width:100%;height:auto;margin-bottom:12px;" />
+            <p class="caption"><b>Figure 5.</b> 验收通过率趋势：bare 波动无趋势，harness 持续上升。</p>
+          </div>
+        </div>
+        <div class="footer">
+          <span>实验 · 对照设计与验收率趋势</span>
+          <span class="hash-label">#s15</span>
+        </div>
+      </section>
+
+      <section class="slide paper chart-slide" id="s16" data-screen-label="16 Results">
+        <div class="kicker">8.1 Results — Blind Scores & Defects</div>
+        <h2>盲评均分趋势：harness 每轮制度层改善都兑现为质量提升。</h2>
+        <div class="two-col">
+          <div class="figure">
+            <img src="chart-blind-avg-trend.png" alt="盲评均分趋势" style="width:100%;height:auto;margin-bottom:8px;" />
+            <p class="caption"><b>Figure 6.</b> 四维盲评均分：bare 2.88→3.00→2.50，harness 3.13→3.38→3.88。</p>
+          </div>
+          <div class="figure">
+            <img src="chart-defect-trend.png" alt="缺陷严重度趋势" style="width:100%;height:auto;margin-bottom:8px;" />
+            <p class="caption"><b>Figure 7.</b> 严重缺陷：bare 恶化(1→1→2)，harness 自我修复(2→2→0)。</p>
+          </div>
+        </div>
+        <div class="callout">
+          <p>差距随 harness 迭代而扩大。R3 盲评差距 1.38 分，严重缺陷归零。</p>
+        </div>
+        <div class="footer">
+          <span>实验 · 盲评与缺陷趋势</span>
+          <span class="hash-label">#s16</span>
+        </div>
+      </section>
+
+      <section class="slide paper evolution-slide" id="s17" data-screen-label="17 Harness Evolution">
+        <div class="kicker">9. Evolution — The harness itself evolved</div>
+        <h2>这套规则不是一次设计出来的，是三轮迭代长出来的。</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>版本</th>
+              <th>核心机制</th>
+              <th>解决的问题</th>
+              <th>暴露的新问题</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>v1</td>
+              <td>工作方法论 + 已知陷阱清单</td>
+              <td>—</td>
+              <td>Select z-index 写了警告但未执行</td>
+            </tr>
+            <tr>
+              <td>v2</td>
+              <td>不可违反铁律 + 浏览器验证 checklist</td>
+              <td>错误处理全覆盖（catch 0 → 100%）</td>
+              <td>checklist 可选项 → AI 跳过验证</td>
+            </tr>
+            <tr>
+              <td>v3</td>
+              <td>PROGRESS.md 验收记录表（空白不得 passing）</td>
+              <td>z-index + 详情导航两 bug 同时修复</td>
+              <td>catch-rethrow 双信号、死代码</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="evolution-grid">
+          <div class="figure">
+            <img src="chart-defect-trend.png" alt="缺陷严重度趋势" style="width:100%;height:auto;" />
+          </div>
+          <div class="box">
+            <p>harness 严重缺陷：<b>2 → 2 → 0</b></p>
+            <p>bare 严重缺陷：<b>1 → 1 → 2</b></p>
+            <p style="margin-top:14px;">不是 AI 突然变聪明了——是规则框架自己进化出了"强制验证"，把 AI 最容易偷懒的环节堵上了。</p>
+          </div>
+        </div>
+        <div class="footer">
+          <span>版本演变 · 三轮迭代</span>
+          <span class="hash-label">#s17</span>
+        </div>
+      </section>
+
+      <section class="slide paper" id="s18" data-screen-label="18 Team Rollout and Closing">
+        <div class="kicker">10. Team rollout & conclusion</div>
+        <h2>Harness 不是个人技巧，而是团队的工程基建。</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>团队动作</th>
+              <th>理由</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Harness 文件进仓库</td>
+              <td><code>AGENTS.md</code>、<code>tasks.md</code>、<code>PROGRESS.md</code> 跟代码一起提交，像 ESLint 配置一样复用。</td>
+            </tr>
+            <tr>
+              <td>谁踩坑谁补规则</td>
+              <td>AGENTS.md 是活文档，每条规则来自真实失败。</td>
+            </tr>
+            <tr>
+              <td>Review 产出，不是 agent</td>
+              <td>人的角色从"写代码"转向"定规则 + 审产出"。</td>
+            </tr>
+            <tr>
+              <td>从一个项目试点</td>
+              <td>先用复杂度适中的项目跑顺，再形成模板推广。</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="table-caption"><b>Table 2.</b> 团队推广四件事。</p>
+        <div class="callout">
+          <p>同一模型、同一任务、三轮对照：harness 验收率 51/53，盲评 3.88；bare 验收率 47/53，盲评 2.50。</p>
+        </div>
+        <div class="footer">
+          <span>总结 · 回去先给项目加一个 AGENTS.md</span>
+          <span class="hash-label">#s18</span>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <nav class="deck-counter" role="navigation" aria-label="Deck navigation">
+    <button type="button" id="deck-prev" aria-label="Previous slide">‹</button>
+    <span class="deck-count"><span id="deck-cur">01</span> <span class="total">/ <span id="deck-total">01</span></span></span>
+    <button type="button" id="deck-next" aria-label="Next slide">›</button>
+  </nav>
+  <div class="deck-hint">← / → · space · #s01–#s18</div>
+
+  <script>
+    (function () {
+      var stage = document.getElementById('deck-stage');
+      var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+      var prev = document.getElementById('deck-prev');
+      var next = document.getElementById('deck-next');
+      var cur = document.getElementById('deck-cur');
+      var total = document.getElementById('deck-total');
+      var STORE = 'deck:idx:' + (location.pathname || '/');
+      var idx = 0;
+
+      function fit() {
+        var sw = window.innerWidth;
+        var sh = window.innerHeight;
+        var pad = 32;
+        var s = Math.min((sw - pad) / 1920, (sh - pad) / 1080);
+        if (!isFinite(s) || s <= 0) s = 1;
+        var tx = (sw - 1920 * s) / 2;
+        var ty = (sh - 1080 * s) / 2;
+        stage.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + s + ')';
+      }
+
+      function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+      function indexFromHash() {
+        var h = (location.hash || '').replace('#', '');
+        if (!h) return -1;
+        for (var i = 0; i < slides.length; i++) {
+          if (slides[i].id === h) return i;
+        }
+        var asNumber = parseInt(h.replace(/^s/i, ''), 10);
+        if (!isNaN(asNumber) && asNumber >= 1 && asNumber <= slides.length) return asNumber - 1;
+        return -1;
+      }
+
+      function paint() {
+        slides.forEach(function (el, i) { el.classList.toggle('active', i === idx); });
+        if (cur) cur.textContent = pad2(idx + 1);
+        if (total) total.textContent = pad2(slides.length);
+        if (prev) prev.toggleAttribute('disabled', idx <= 0);
+        if (next) next.toggleAttribute('disabled', idx >= slides.length - 1);
+      }
+
+      function setHash(i) {
+        var id = slides[i] && slides[i].id;
+        if (!id) return;
+        if (location.hash !== '#' + id) history.replaceState(null, '', '#' + id);
+      }
+
+      function go(i, updateHash) {
+        idx = Math.max(0, Math.min(slides.length - 1, i));
+        paint();
+        try { localStorage.setItem(STORE, String(idx)); } catch (_) {}
+        if (updateHash !== false) setHash(idx);
+      }
+
+      function onKey(e) {
+        var t = e.target;
+        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+        if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); go(idx + 1); }
+        else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(idx - 1); }
+        else if (e.key === 'Home') { e.preventDefault(); go(0); }
+        else if (e.key === 'End') { e.preventDefault(); go(slides.length - 1); }
+      }
+
+      window.addEventListener('keydown', onKey, true);
+
+      if (prev) prev.addEventListener('click', function () { go(idx - 1); });
+      if (next) next.addEventListener('click', function () { go(idx + 1); });
+
+      window.addEventListener('hashchange', function () {
+        var hIdx = indexFromHash();
+        if (hIdx >= 0) go(hIdx, false);
+      });
+
+      document.body.setAttribute('tabindex', '-1');
+      document.body.style.outline = 'none';
+
+      function focusDeck() {
+        try {
+          window.focus();
+          document.body.focus({ preventScroll: true });
+        } catch (_) {}
+      }
+
+      document.addEventListener('mousedown', focusDeck);
+      window.addEventListener('load', focusDeck);
+
+      var hashIdx = indexFromHash();
+      if (hashIdx >= 0) {
+        idx = hashIdx;
+      } else {
+        try {
+          var saved = parseInt(localStorage.getItem(STORE) || '0', 10);
+          if (!isNaN(saved) && saved >= 0 && saved < slides.length) idx = saved;
+        } catch (_) {}
+      }
+
+      window.addEventListener('resize', fit);
+      fit();
+      paint();
+      setHash(idx);
+      focusDeck();
+    })();
+  </script>
+</body>
+</html>
